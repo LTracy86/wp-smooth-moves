@@ -1,0 +1,26 @@
+# WPSM development artifacts that should not be in the public repo
+
+# Audit + snapshot diagnostic dumps from real-site verification runs
+audit-*.md
+audit-snapshot.php
+audit-diff.php
+deep-audit.php
+wpsm-deep-verify.php
+snapshot-*.json
+run-full-migration.php
+provision-blank-wp.sh
+test-migrate.sh
+
+# CLI helpers used during development against real installs
+cli-export.php
+cli-import.php
+cli-post-import.php
+cli-snapshot.php
+cli-verify-integrity.php
+
+# Fallow / experimental
+.fallow/
+
+# Local OS junk
+.DS_Store
+Thumbs.db
