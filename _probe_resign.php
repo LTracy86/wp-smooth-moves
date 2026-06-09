@@ -28,7 +28,7 @@ if (isset($oxygen_signature)) {
 
 // Round-trip test (NO SAVE): parse + re-serialize the homepage, compare
 if (function_exists('parse_shortcodes') && function_exists('parse_components_tree')) {
-    $sc = get_post_meta(7, 'ct_builder_shortcodes', true);
+    $sc = oxy_get_post_meta(7, 'ct_builder_shortcodes', true);
     echo "\nOriginal shortcodes length: ".strlen($sc)."\n";
     $tree = parse_shortcodes($sc, false, false);
     echo "Parsed tree top-level children: ".(isset($tree['content'])?count($tree['content']):'?')."\n";
