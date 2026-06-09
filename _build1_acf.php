@@ -83,22 +83,39 @@ $res = acf_import_field_group($group);
 echo "Imported group: ".$res['key']." (ID ".$res['ID'].")\n";
 $new_group_id = $res['ID'];
 
-// ---- 2. Reparent existing Showcase fields (group 30 -> new group), order them after the Showcase tab ----
-$showcase_field_ids = $wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE post_type='acf-field' AND post_parent=30 ORDER BY menu_order");
-$order = 100; // sit after Showcase tab (which has a low menu_order in the new group)
-foreach ($showcase_field_ids as $fid) {
-    $wpdb->update($wpdb->posts, ['post_parent'=>$new_group_id, 'menu_order'=>$order++], ['ID'=>$fid]);
+// ---- 2. Reparent existing Showcase fields into new group + renumber EVERYTHING so tabs group correctly ----
+// Showcase field keys in desired display order (title, text, image, bg, btn1 txt/url, btn2 txt/url):
+$showcase_keys = [
+    'field_65b72630aa792', // Showcase Title
+    'field_65b726211856b', // Showcase Text
+    'field_65b726e8aa793', // Showcase Image
+    'field_65b72fc4752de', // Showcase Background Image
+    'field_65b727d7aa795', // Button 1 Text
+    'field_65b72745aa794', // Button 1 URL
+    'field_65b728faaa797', // Button 2 Text
+    'field_65b7281baa796', // Button 2 URL
+];
+// Reparent them to the new group
+foreach ($showcase_keys as $k) {
+    $wpdb->update($wpdb->posts, ['post_parent'=>$new_group_id], ['post_name'=>$k, 'post_type'=>'acf-field']);
 }
-echo "Reparented ".count($showcase_field_ids)." showcase fields into new group\n";
-// Fix the new group's field ordering so the Showcase tab precedes the reparented fields.
-// Re-pull the new group's own fields and renumber: keep tab order, showcase tab gets order just below its neighbors.
-// (acf_import assigned sequential menu_order; the Showcase tab is at its array index. The reparented fields at 100+ land after it but before Works tab unless Works < 100. Renumber tabs/fields to interleave.)
+// Full desired order: walk the imported $fields array; when we hit the Showcase tab, inject showcase keys right after it.
+$ordered = [];
+foreach ($fields as $f) {
+    $ordered[] = $f['key'];
+    if ($f['key'] === 'field_hc_tab_showcase') foreach ($showcase_keys as $k) $ordered[] = $k;
+}
+$mo = 0;
+foreach ($ordered as $k) {
+    $wpdb->update($wpdb->posts, ['menu_order'=>$mo++], ['post_name'=>$k, 'post_type'=>'acf-field']);
+}
+echo "Reparented + reordered ".count($showcase_keys)." showcase fields; total ".count($ordered)." fields sequenced\n";
 
 // Trash the now-empty old Showcase group
 $wpdb->update($wpdb->posts, ['post_status'=>'trash'], ['ID'=>30]);
 echo "Trashed old Showcase group (30)\n";
 
-acf_reset_meta(7); // clear ACF value cache
+if (function_exists('acf_reset_meta')) acf_reset_meta(7);
 wp_cache_flush();
 
 // ---- 3. Populate values on post 7 (Home). Showcase values already exist; set the NEW fields. ----
