@@ -1,0 +1,5 @@
+# Keep dev-only files out of `git archive` exports (the clean copy deployed into WP installs).
+releases/ export-ignore
+build-release.ps1 export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
