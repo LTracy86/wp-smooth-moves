@@ -2046,6 +2046,10 @@ function wpsm_ajax_import_extract_files() {
 		$dest_dir = dirname( $dest );
 		if ( ! is_dir( $dest_dir ) ) wp_mkdir_p( $dest_dir );
 
+		// Containment double-check: the resolved parent dir must live under ABSPATH.
+		$dir_real = realpath( $dest_dir );
+		if ( $abspath_real === false || $dir_real === false || strpos( $dir_real, $abspath_real ) !== 0 ) continue;
+
 		$stream = $zip->getStream( $entry );
 		if ( $stream ) {
 			$out = fopen( $dest, 'wb' );
