@@ -104,6 +104,10 @@ No. This plugin is free, GPLv2, and intentionally has no premium tier. If it's u
 
 == Changelog ==
 
+= 0.0.28 - 2026-07-02 =
+* Security: the import extractor now rejects archive entries containing directory traversal ("../"), absolute paths, or null bytes, and verifies each destination resolves inside the WordPress root before writing. Previously an entry such as `wp-content/../wp-config.php` passed the `wp-content/` prefix check and could be written outside the intended tree when importing a maliciously crafted `.wpsm.zip`. Import of legitimate archives is unaffected.
+* Security: exported `.wpsm.zip` archives now include a random token in the filename (e.g. `site-2026-07-02-a1b2c3d4e5f6g7h8.wpsm.zip`) so a full-site export cannot be downloaded from a guessable URL if the `wp-content/uploads/wpsm_exports/` directory is web-accessible (e.g. nginx, or Apache with AllowOverride disabled). The in-plugin download remains nonce- and capability-gated.
+
 = 0.0.27 - 2026-05-30 =
 * Bumped "Tested up to" from 6.4 to 6.9. Plugin activates cleanly and the admin UI renders on a WP 6.9.1 install (tdm-oxy6 testbed). No functional changes; housekeeping release ahead of the v1 self-hosted GitHub release.
 
