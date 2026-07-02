@@ -3,7 +3,7 @@
  * Plugin Name:       WP Smooth Moves
  * Plugin URI:        https://tracydigitalmedia.com/wp-smooth-moves/
  * Description:       WordPress site cloning tool. Export any site as a single .wpsm.zip, import on a blank install for a perfect atomic clone. Supports .wpress (AIOWM) imports too.
- * Version:           0.0.27
+ * Version:           0.0.28
  * Requires at least: 5.5
  * Requires PHP:      7.4
  * Author:            Lincoln Tracy
@@ -33,7 +33,7 @@ if ( ! function_exists( 'wpsm_str_ends_with' ) ) {
 	}
 }
 
-define( 'WPSM_VERSION',    '0.0.27' );
+define( 'WPSM_VERSION',    '0.0.28' );
 define( 'WPSM_TMP_DIR',    WP_CONTENT_DIR . '/uploads/wpsm_tmp' );
 define( 'WPSM_EXPORT_DIR', WP_CONTENT_DIR . '/uploads/wpsm_exports' );
 define( 'WPSM_SESSION_TTL', 2 * HOUR_IN_SECONDS );
@@ -3424,8 +3424,12 @@ function wpsm_ajax_export_finalize() {
 		$zip->close();
 	}
 
+	// Random token in the filename so the full-site dump (DB + wp-content) cannot be
+	// fetched at a guessable URL if the .htaccess Deny is ignored (nginx / AllowOverride None).
+	// The admin download always goes through wpsm_ajax_export_download (nonce + cap gated).
 	$slug     = sanitize_title( get_option( 'blogname' ) );
-	$filename = $slug . '-' . gmdate( 'Y-m-d' ) . '.wpsm.zip';
+	$token    = wp_generate_password( 16, false );
+	$filename = $slug . '-' . gmdate( 'Y-m-d' ) . '-' . $token . '.wpsm.zip';
 	$dest     = wpsm_expdir( $filename );
 
 	if ( ! @rename( $s['zip_path'], $dest ) ) { copy( $s['zip_path'], $dest ); @unlink( $s['zip_path'] ); }
