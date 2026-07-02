@@ -2013,6 +2013,7 @@ function wpsm_ajax_import_extract_files() {
 	$extracted = 0;
 	$start     = microtime( true );
 	$wp_content_dir = WP_CONTENT_DIR;
+	$abspath_real   = realpath( ABSPATH );
 
 	for ( $i = $file_index; $i < $total; $i++ ) {
 		$entry = $zip->getNameIndex( $i );
@@ -2020,6 +2021,13 @@ function wpsm_ajax_import_extract_files() {
 
 		// Only extract wp-content/ entries (skip database.sql and manifest.json)
 		if ( strpos( $entry, 'wp-content/' ) !== 0 ) continue;
+
+		// Zip-slip guard: reject any traversal / absolute / null-byte entry outright.
+		// An entry like "wp-content/../wp-config.php" passes the prefix test above but
+		// escapes ABSPATH, so this must run before any mkdir/fopen on the entry.
+		$entry_norm = str_replace( '\\', '/', $entry );
+		if ( $entry_norm === '' || $entry_norm[0] === '/' ) continue;
+		if ( strpos( $entry_norm, '../' ) !== false || strpos( $entry_norm, "\0" ) !== false ) continue;
 
 		// Never overwrite the running WPSM plugin with a potentially-older copy embedded in the archive.
 		// An older plugin file clobbering the running one mid-import can break follow-up requests
