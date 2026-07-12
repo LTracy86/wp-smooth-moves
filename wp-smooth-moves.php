@@ -3528,7 +3528,7 @@ function wpsm_ajax_export_finalize() {
 		'archive'         => $filename,
 		'includes'        => array_merge( $s['inc_db'] ? [ 'database' ] : [], $s['dirs'] ),
 		'exclude'         => $s['exclude'],
-		'tables_exported' => $table_checksums,
+		'tables_exported' => $table_checksums ?? [],
 	] );
 
 	wpsm_sdel( $sid );
