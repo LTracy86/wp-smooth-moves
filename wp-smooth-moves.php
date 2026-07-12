@@ -173,6 +173,7 @@ foreach ( [
 	'import_fix_prefix', 'import_url_replace', 'import_finish', 'import_rollback',
 	'export_init', 'export_sql_chunk', 'export_zip_chunk', 'export_finalize', 'export_download',
 	'list_exports', 'delete_export',
+	'list_run_logs', 'delete_run_logs', 'get_preserve_settings', 'save_preserve_settings',
 	'cleanup_temp', 'php_limits',
 	'start_background_import', 'bg_status',
 ] as $a ) {
