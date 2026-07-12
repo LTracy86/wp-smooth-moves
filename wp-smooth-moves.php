@@ -2964,6 +2964,26 @@ function wpsm_ajax_import_finish() {
 		$result['backup_mb']   = round( filesize( $s['backup_path'] ) / 1024 / 1024, 1 );
 	}
 
+	// Per-run log: which tables came in from the archive vs were held back.
+	if ( $s ) {
+		$imported  = array_keys( $s['tables_imported']  ?? [] );
+		$preserved = array_keys( $s['tables_preserved'] ?? [] );
+		sort( $imported );
+		sort( $preserved );
+		$result['run_log'] = wpsm_write_run_log( 'import', [
+			'archive'          => basename( $s['archive'] ?? '' ),
+			'source_url'       => $s['old_url'] ?? '',
+			'source_prefix'    => $s['old_prefix'] ?? '',
+			'preserve_data'    => ! empty( $s['preserve_data'] ),
+			'preserve_list'    => array_values( $s['preserve_tables'] ?? [] ),
+			'tables_imported'  => $imported,
+			'tables_preserved' => $preserved,
+			'sql_statements'   => (int) ( $s['sql_stmts'] ?? 0 ),
+			'sql_errors'       => (int) ( $s['sql_errors'] ?? 0 ),
+			'sql_skipped'      => (int) ( $s['sql_skipped'] ?? 0 ),
+		] );
+	}
+
 	if ( $s && file_exists( $s['sql_path'] ?? '' ) ) @unlink( $s['sql_path'] );
 	if ( $sid ) wpsm_sdel( $sid );
 
