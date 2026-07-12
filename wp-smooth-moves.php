@@ -1236,6 +1236,159 @@ function wpsm_render_page() {
 	// Initial load on page open.
 	loadExports();
 
+	// ----------------------------------------------------------------
+	// Run History tab
+	// ----------------------------------------------------------------
+	const escHtml = s => String(s ?? '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+
+	function renderRunLogs(logs) {
+		const wrap    = document.getElementById('wpsm-history-list');
+		const summary = document.getElementById('wpsm-history-summary');
+		const delAll  = document.getElementById('wpsm-history-delete-all');
+		if (!logs || !logs.length) {
+			wrap.innerHTML = '<p style="color:#888;font-style:italic;margin:0">No runs recorded yet. Logs appear here after the next export or import.</p>';
+			summary.textContent = '0 runs';
+			delAll.disabled = true;
+			return;
+		}
+		summary.textContent = logs.length + ' run' + (logs.length === 1 ? '' : 's');
+		delAll.disabled = false;
+
+		const tableList = (names, counts) => {
+			if (!names || !names.length) return '<em style="color:#888">none</em>';
+			return names.map(n => '<code style="background:none">' + escHtml(n) + '</code>'
+				+ (counts && counts[n] !== undefined ? ' <span style="color:#888">(' + counts[n] + ' rows)</span>' : '')
+			).join('<br>');
+		};
+
+		wrap.innerHTML = logs.map(l => {
+			let head, body;
+			if (l.type === 'export') {
+				const tbls = Object.keys(l.tables_exported || {});
+				head = '<strong>Export</strong> - ' + tbls.length + ' tables into <code style="background:none">' + escHtml(l.archive || '?') + '</code>';
+				body = '<div style="margin-top:8px"><strong>Tables exported (' + tbls.length + '):</strong><br>' + tableList(tbls, l.tables_exported) + '</div>';
+			} else {
+				const imp = l.tables_imported || [], pres = l.tables_preserved || [];
+				head = '<strong>Import</strong> - ' + imp.length + ' tables written'
+					+ (l.preserve_data ? ', ' + pres.length + ' preserved' : '')
+					+ (l.source_url ? ' from ' + escHtml(l.source_url) : '');
+				body = '<div style="margin-top:8px">'
+					+ '<strong>Archive:</strong> <code style="background:none">' + escHtml(l.archive || '?') + '</code><br>'
+					+ '<strong>Preserve data:</strong> ' + (l.preserve_data ? 'ON' : 'off')
+					+ ' &middot; <strong>Statements:</strong> ' + (l.sql_statements ?? '?')
+					+ ' &middot; <strong>Skipped:</strong> ' + (l.sql_skipped ?? 0)
+					+ ' &middot; <strong>Errors:</strong> ' + (l.sql_errors ?? 0)
+					+ '<div style="display:flex;gap:24px;margin-top:8px;flex-wrap:wrap">'
+					+ '<div style="min-width:260px"><strong>Written from archive (' + imp.length + '):</strong><br>' + tableList(imp) + '</div>'
+					+ '<div style="min-width:260px"><strong>Preserved on this site (' + pres.length + '):</strong><br>' + tableList(pres) + '</div>'
+					+ '</div></div>';
+			}
+			return '<details style="border:1px solid #e5e5e8;border-radius:4px;padding:10px 14px;margin-bottom:8px">'
+				+ '<summary style="cursor:pointer">' + head
+				+ ' <span style="color:#888;float:right">' + escHtml((l.date || '').replace('T', ' ').replace(/\+.*$/, ' UTC')) + '</span></summary>'
+				+ body + '</details>';
+		}).join('');
+	}
+	async function loadRunLogs() {
+		const wrap = document.getElementById('wpsm-history-list');
+		wrap.innerHTML = '<p style="color:#888;margin:0">Loading...</p>';
+		const r = await wpsmAjax('list_run_logs', {});
+		if (r.success) renderRunLogs(r.data.logs);
+		else wrap.innerHTML = '<p style="color:#b32d2e;margin:0">Error: ' + escHtml(r.data?.message || 'failed to load') + '</p>';
+	}
+	document.getElementById('wpsm-history-refresh')?.addEventListener('click', loadRunLogs);
+	document.getElementById('wpsm-history-delete-all')?.addEventListener('click', async () => {
+		if (!confirm('Delete ALL run history logs?\nThis cannot be undone.')) return;
+		const r = await wpsmAjax('delete_run_logs', {});
+		if (!r.success) alert('Delete failed: ' + (r.data?.message || 'unknown error'));
+		loadRunLogs();
+	});
+
+	// ----------------------------------------------------------------
+	// Preserve Settings (per-site overrides)
+	// ----------------------------------------------------------------
+	let preserveLoaded = false;
+	let preserveRows   = [];
+
+	function renderPreserveRows() {
+		const filter = (document.getElementById('wpsm-preserve-filter').value || '').toLowerCase();
+		const rows = preserveRows.filter(t => !filter || t.table.toLowerCase().includes(filter));
+		const overridden = preserveRows.filter(t => t.override).length;
+		document.getElementById('wpsm-preserve-summary').textContent =
+			preserveRows.length ? '(' + preserveRows.filter(t => t.effective === 'preserve').length + ' of ' + preserveRows.length + ' tables preserved' + (overridden ? ', ' + overridden + ' overridden' : '') + ')' : '';
+		document.getElementById('wpsm-preserve-list').innerHTML = `
+			<table class="widefat striped" style="border:none">
+				<thead><tr>
+					<th style="padding:6px 10px">Table</th>
+					<th style="padding:6px 10px;text-align:right">Rows</th>
+					<th style="padding:6px 10px">Default</th>
+					<th style="padding:6px 10px">This site</th>
+				</tr></thead>
+				<tbody>${rows.map(t => `
+					<tr>
+						<td style="padding:4px 10px"><code style="background:none">${escHtml(t.table)}</code></td>
+						<td style="padding:4px 10px;text-align:right;color:#555">${t.rows.toLocaleString()}</td>
+						<td style="padding:4px 10px;color:${t.default === 'preserve' ? '#00751a' : '#996800'}">${t.default === 'preserve' ? 'Preserve' : 'Overwrite'}</td>
+						<td style="padding:4px 10px">
+							<select data-wpsm-suffix="${escHtml(t.suffix)}">
+								<option value="" ${!t.override ? 'selected' : ''}>Default</option>
+								<option value="preserve" ${t.override === 'preserve' ? 'selected' : ''}>Always preserve</option>
+								<option value="overwrite" ${t.override === 'overwrite' ? 'selected' : ''}>Always overwrite</option>
+							</select>
+						</td>
+					</tr>`).join('')}
+				</tbody>
+			</table>`;
+		document.getElementById('wpsm-preserve-list').querySelectorAll('select[data-wpsm-suffix]').forEach(sel => {
+			sel.addEventListener('change', () => {
+				const row = preserveRows.find(t => t.suffix === sel.dataset.wpsmSuffix);
+				if (row) {
+					row.override  = sel.value;
+					row.effective = sel.value || row.default;
+				}
+			});
+		});
+	}
+	async function loadPreserveSettings() {
+		const list = document.getElementById('wpsm-preserve-list');
+		list.innerHTML = '<p style="color:#888;margin:8px">Loading table list...</p>';
+		const r = await wpsmAjax('get_preserve_settings', {});
+		if (!r.success) { list.innerHTML = '<p style="color:#b32d2e;margin:8px">Error: ' + escHtml(r.data?.message || 'failed to load') + '</p>'; return; }
+		preserveRows = r.data.tables;
+		preserveLoaded = true;
+		renderPreserveRows();
+	}
+	document.getElementById('wpsm-preserve-toggle')?.addEventListener('click', () => {
+		const wrap = document.getElementById('wpsm-preserve-wrap');
+		const show = wrap.style.display === 'none';
+		wrap.style.display = show ? '' : 'none';
+		document.getElementById('wpsm-preserve-toggle').textContent = show ? 'Hide table list' : 'Show table list';
+		if (show && !preserveLoaded) loadPreserveSettings();
+	});
+	document.getElementById('wpsm-preserve-filter')?.addEventListener('input', () => { if (preserveLoaded) renderPreserveRows(); });
+	document.getElementById('wpsm-preserve-save')?.addEventListener('click', async () => {
+		const overrides = {
+			preserve:  preserveRows.filter(t => t.override === 'preserve').map(t => t.suffix),
+			overwrite: preserveRows.filter(t => t.override === 'overwrite').map(t => t.suffix),
+		};
+		const status = document.getElementById('wpsm-preserve-status');
+		status.textContent = 'Saving...';
+		const r = await wpsmAjax('save_preserve_settings', { overrides: JSON.stringify(overrides) });
+		status.textContent = r.success
+			? 'Saved. ' + (overrides.preserve.length + overrides.overwrite.length) + ' override(s) active.'
+			: 'Save failed: ' + (r.data?.message || 'unknown error');
+		setTimeout(() => { status.textContent = ''; }, 4000);
+	});
+	document.getElementById('wpsm-preserve-reset')?.addEventListener('click', async () => {
+		if (!confirm('Clear all per-site overrides and return every table to its default preserve/overwrite behavior?')) return;
+		preserveRows.forEach(t => { t.override = ''; t.effective = t.default; });
+		renderPreserveRows();
+		const status = document.getElementById('wpsm-preserve-status');
+		const r = await wpsmAjax('save_preserve_settings', { overrides: JSON.stringify({ preserve: [], overwrite: [] }) });
+		status.textContent = r.success ? 'Reset to defaults.' : 'Reset failed: ' + (r.data?.message || 'unknown error');
+		setTimeout(() => { status.textContent = ''; }, 4000);
+	});
+
 	// Clean temp files link
 	document.getElementById('wpsm-clean-temp')?.addEventListener('click', async e => {
 		e.preventDefault();
