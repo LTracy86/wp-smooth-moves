@@ -379,6 +379,22 @@ function wpsm_render_page() {
 			</div>
 		</div>
 
+		<!-- ====== RUN HISTORY ====== -->
+		<div id="wpsm-panel-history" style="display:none">
+			<div class="wpsm-card">
+				<h2 style="display:flex;align-items:center;justify-content:space-between">
+					<span>Run History</span>
+					<span style="font-size:13px;font-weight:400;color:#666" id="wpsm-history-summary">-</span>
+				</h2>
+				<p style="margin-top:0">Per-run records of what each export packed and what each import wrote vs preserved. Stored as JSON files in <code>wp-content/uploads/wpsm_logs/</code> (not the database - imports overwrite the database), newest 20 kept.</p>
+				<div id="wpsm-history-list" style="margin-top:8px"></div>
+				<p style="margin-top:12px">
+					<button type="button" class="button" id="wpsm-history-refresh">Refresh</button>
+					<button type="button" class="button" id="wpsm-history-delete-all" style="color:#b32d2e;border-color:#b32d2e">Delete all logs</button>
+				</p>
+			</div>
+		</div>
+
 		<p style="margin-top:16px;font-size:12px;color:#888">
 			<a href="#" id="wpsm-clean-temp" style="color:#888">Clean temp files</a>
 		</p>
