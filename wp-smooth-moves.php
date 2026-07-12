@@ -3648,6 +3648,113 @@ function wpsm_ajax_delete_export() {
 }
 
 // ===========================================================================
+// RUN HISTORY + PRESERVE SETTINGS AJAX HANDLERS
+// ===========================================================================
+
+/**
+ * List per-run logs (newest first) with their full parsed contents.
+ * Each log is small (table names + counts), so shipping the detail up
+ * front keeps the UI to a single request.
+ */
+function wpsm_ajax_list_run_logs() {
+	wpsm_auth();
+	wp_mkdir_p( WPSM_LOG_DIR );
+
+	$logs = [];
+	foreach ( glob( WPSM_LOG_DIR . '/*.json' ) ?: [] as $f ) {
+		$data = json_decode( (string) @file_get_contents( $f ), true );
+		if ( ! is_array( $data ) ) continue;
+		$data['file']  = basename( $f );
+		$data['mtime'] = (int) filemtime( $f );
+		$logs[] = $data;
+	}
+	usort( $logs, function ( $a, $b ) { return $b['mtime'] - $a['mtime']; } );
+
+	wp_send_json_success( [ 'logs' => $logs ] );
+}
+
+/**
+ * Delete all run logs.
+ */
+function wpsm_ajax_delete_run_logs() {
+	wpsm_auth();
+	$deleted = 0;
+	$real_dir = realpath( WPSM_LOG_DIR );
+	if ( $real_dir ) {
+		foreach ( glob( WPSM_LOG_DIR . '/*.json' ) ?: [] as $f ) {
+			$real = realpath( $f );
+			if ( ! $real || strpos( $real, $real_dir ) !== 0 ) continue;
+			if ( @unlink( $real ) ) $deleted++;
+		}
+	}
+	wp_send_json_success( [ 'deleted' => $deleted ] );
+}
+
+/**
+ * Return every WP-prefixed table on this site with its row count, default
+ * preserve status, current override, and effective status - the data the
+ * Preserve Settings UI renders.
+ */
+function wpsm_ajax_get_preserve_settings() {
+	wpsm_auth();
+	global $wpdb;
+
+	$defaults  = wpsm_get_preserve_tables( false );
+	$overrides = wpsm_get_preserve_overrides();
+	$effective = wpsm_get_preserve_tables();
+	$tables    = $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix ) . '%' ) );
+
+	$rows = [];
+	foreach ( $tables as $t ) {
+		$suffix = substr( $t, strlen( $wpdb->prefix ) );
+		$override = '';
+		if ( in_array( $suffix, $overrides['preserve'], true ) )  $override = 'preserve';
+		if ( in_array( $suffix, $overrides['overwrite'], true ) ) $override = 'overwrite';
+		$rows[] = [
+			'table'     => $t,
+			'suffix'    => $suffix,
+			'rows'      => (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$t`" ),
+			'default'   => in_array( $suffix, $defaults, true ) ? 'preserve' : 'overwrite',
+			'override'  => $override,
+			'effective' => in_array( $suffix, $effective, true ) ? 'preserve' : 'overwrite',
+		];
+	}
+
+	wp_send_json_success( [ 'prefix' => $wpdb->prefix, 'tables' => $rows ] );
+}
+
+/**
+ * Save per-site preserve overrides. Accepts JSON:
+ *   { "preserve": ["suffix", ...], "overwrite": ["suffix", ...] }
+ * Suffixes are validated to word characters only (matches the statement
+ * parser's `?(\w+)`? capture - anything else could never match anyway).
+ */
+function wpsm_ajax_save_preserve_settings() {
+	wpsm_auth();
+
+	$raw = json_decode( wp_unslash( $_POST['overrides'] ?? '' ), true );
+	if ( ! is_array( $raw ) ) wp_send_json_error( [ 'message' => 'Invalid overrides payload' ] );
+
+	$clean = [ 'preserve' => [], 'overwrite' => [] ];
+	foreach ( [ 'preserve', 'overwrite' ] as $k ) {
+		foreach ( (array) ( $raw[ $k ] ?? [] ) as $suffix ) {
+			if ( is_string( $suffix ) && preg_match( '/^\w+$/', $suffix ) ) $clean[ $k ][] = $suffix;
+		}
+		$clean[ $k ] = array_values( array_unique( $clean[ $k ] ) );
+	}
+	// A suffix can't be in both lists; preserve wins (safer failure mode).
+	$clean['overwrite'] = array_values( array_diff( $clean['overwrite'], $clean['preserve'] ) );
+
+	if ( empty( $clean['preserve'] ) && empty( $clean['overwrite'] ) ) {
+		delete_option( 'wpsm_preserve_overrides' );
+	} else {
+		update_option( 'wpsm_preserve_overrides', $clean, false );
+	}
+
+	wp_send_json_success( [ 'saved' => $clean, 'effective_count' => count( wpsm_get_preserve_tables() ) ] );
+}
+
+// ===========================================================================
 // UTILITY FUNCTIONS
 // ===========================================================================
 
