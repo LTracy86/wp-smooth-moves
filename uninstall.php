@@ -76,15 +76,19 @@ function wpsm_uninstall_rmrf( $dir ) {
 }
 
 $tmp_dir = WP_CONTENT_DIR . '/uploads/wpsm_tmp';
+$log_dir = WP_CONTENT_DIR . '/uploads/wpsm_logs';
 
 wpsm_uninstall_drop_transients();
+delete_option( 'wpsm_preserve_overrides' );
 wpsm_uninstall_rmrf( $tmp_dir );
+wpsm_uninstall_rmrf( $log_dir );
 
 if ( is_multisite() ) {
 	$sites = get_sites( [ 'fields' => 'ids', 'number' => 0 ] );
 	foreach ( $sites as $site_id ) {
 		switch_to_blog( $site_id );
 		wpsm_uninstall_drop_transients();
+		delete_option( 'wpsm_preserve_overrides' );
 		// wpsm_tmp lives in WP_CONTENT_DIR (shared), already cleaned above.
 		restore_current_blog();
 	}
