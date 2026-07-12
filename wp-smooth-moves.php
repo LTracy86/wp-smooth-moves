@@ -213,6 +213,7 @@ function wpsm_render_page() {
 		<nav class="nav-tab-wrapper" style="margin-bottom:16px">
 			<a class="nav-tab nav-tab-active" data-wpsm-tab="export" href="#">Export</a>
 			<a class="nav-tab" data-wpsm-tab="import" href="#">Import</a>
+			<a class="nav-tab" data-wpsm-tab="history" href="#">Run History</a>
 		</nav>
 
 		<!-- ====== IMPORT ====== -->
