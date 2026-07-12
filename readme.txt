@@ -104,6 +104,14 @@ No. This plugin is free, GPLv2, and intentionally has no premium tier. If it's u
 
 == Changelog ==
 
+= 0.0.29 - 2026-07-12 =
+* New: Run History tab. Every export and import now writes a per-run JSON log recording exactly which tables were packed into the archive (with row counts), which tables the import wrote, and which were held back by Preserve Data. Logs live in `wp-content/uploads/wpsm_logs/` (filesystem, not the database - imports overwrite the database) and the newest 20 are kept. View, refresh, and delete them from the new tab.
+* New: Preserve Settings. Per-site overrides for the preserve list - mark any table "Always preserve" or "Always overwrite" on top of the built-in defaults, from a filterable table list showing each table's row count, default, and effective status. Overrides are stored in the `wpsm_preserve_overrides` option, applied to Preserve Data imports, and rescued across imports the same way payment gateway credentials are (captured at import start, restored at finish) so the destination site's rules survive the source's wp_options.
+* Fix: preserve-list matching during the SQL pass now strips the SOURCE site's table prefix instead of the destination's. Previously, importing an archive whose prefix differed from the destination (e.g. `xyz_` source into `wp_` destination) silently preserved nothing, because `wp_` could not be stripped from `xyz_`-prefixed statements. Same-prefix clones (the common case) were unaffected.
+* Fix: the preserve list is now resolved once at import start and carried in the session. Mid-import, wp_options belongs to the source site, so re-reading configuration during SQL chunks would apply the wrong site's settings.
+* Uninstall now also removes the `wpsm_preserve_overrides` option and the `wpsm_logs/` directory.
+* CLI note: `cli-import.php` keeps its own inlined default preserve list and does not read per-site overrides.
+
 = 0.0.28 - 2026-07-02 =
 * Security: the import extractor now rejects archive entries containing directory traversal ("../"), absolute paths, or null bytes, and verifies each destination resolves inside the WordPress root before writing. Previously an entry such as `wp-content/../wp-config.php` passed the `wp-content/` prefix check and could be written outside the intended tree when importing a maliciously crafted `.wpsm.zip`. Import of legitimate archives is unaffected.
 * Security: exported `.wpsm.zip` archives now include a random token in the filename (e.g. `site-2026-07-02-a1b2c3d4e5f6g7h8.wpsm.zip`) so a full-site export cannot be downloaded from a guessable URL if the `wp-content/uploads/wpsm_exports/` directory is web-accessible (e.g. nginx, or Apache with AllowOverride disabled). The in-plugin download remains nonce- and capability-gated.
