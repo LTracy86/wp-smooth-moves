@@ -4025,9 +4025,14 @@ function wpsm_sql_chunk( mysqli $conn, $sql_path, $byte_offset, $limit = 7.5, $p
 		// Only treat trailing ; as statement terminator if we're not inside a string
 		if ( ! $in_string && substr( rtrim( $line ), -1 ) === ';' ) {
 			// Check if this statement targets a preserved table
-			if ( $preserve_tables && wpsm_is_preserved_statement( $buf, $preserve_tables, $prefix ) ) {
+			if ( $preserve_tables && ( $pt = wpsm_is_preserved_statement( $buf, $preserve_tables, $prefix ) ) ) {
 				$skipped++;
+				$tables_preserved[ $pt ] = true;
 			} else {
+				// Track which tables the dump actually (re)creates, for the run log.
+				if ( preg_match( '/^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?(\w+)`?/i', $buf, $ctm ) ) {
+					$tables_imported[ $ctm[1] ] = true;
+				}
 				$batch_stmts[] = $buf;
 				$batch_bytes  += strlen( $buf );
 				if ( count( $batch_stmts ) >= $batch_max_stmts || $batch_bytes >= $batch_max_bytes ) {
