@@ -282,9 +282,9 @@ and configuration changes made on staging arrive through these.
   has 6 staff accounts and customers check out as guests, so this is fine
   in practice - but any WP user account created on live after the staging
   clone was taken would be lost. Take a fresh staging clone before a push.
-- **Comments migrate from staging.** `wp_comments` (4,360 rows, includes
-  WooCommerce order notes stored as comments on legacy setups and product
-  reviews) comes from staging. Same rule: fresh clone before push.
+- **Comments migrate from staging.** `wp_comments` (4,360 rows) comes from
+  staging, and WooCommerce stores product reviews and order notes there.
+  Same rule: fresh clone before push.
 - **Payment gateway credentials are handled separately.** Even though
   `wp_options` migrates, the plugin captures six gateway settings from live
   before import and restores them after: Stripe, PayPal, PayPal Payments,
