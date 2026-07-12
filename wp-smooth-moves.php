@@ -1772,6 +1772,16 @@ function wpsm_ajax_import_init() {
 
 	$preserve_data = ! empty( $_POST['preserve_data'] );
 
+	// Resolve the preserve list ONCE, now, while wp_options still belongs to
+	// THIS site. Mid-import the options table holds the source's rows, so the
+	// per-site overrides must not be re-read during SQL chunks. The resolved
+	// list rides in the session (filesystem, survives the DB overwrite).
+	$preserve_tables = $preserve_data ? wpsm_get_preserve_tables() : [];
+
+	// Capture this site's preserve-overrides option so it can be restored
+	// after the import replaces wp_options (same pattern as gateway creds).
+	$saved_overrides = get_option( 'wpsm_preserve_overrides', null );
+
 	// If preserving data, capture payment gateway credentials before import overwrites them
 	$saved_credentials = [];
 	if ( $preserve_data ) {
