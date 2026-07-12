@@ -4052,7 +4052,9 @@ function wpsm_sql_chunk( mysqli $conn, $sql_path, $byte_offset, $limit = 7.5, $p
 	$done    = feof( $fh );
 	fclose( $fh );
 
-	return [ $new_off, $count, $done, $errors, $last_error, $skipped ];
+	// Extra elements are appended (not inserted) so existing 6-element
+	// list() destructuring in older callers keeps working.
+	return [ $new_off, $count, $done, $errors, $last_error, $skipped, array_keys( $tables_imported ), array_keys( $tables_preserved ) ];
 }
 
 /**
