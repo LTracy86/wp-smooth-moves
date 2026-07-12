@@ -293,6 +293,23 @@ function wpsm_render_page() {
 					<?php wpsm_progress_bar( 'import' ); ?>
 				</div>
 			</div>
+
+			<div class="wpsm-card">
+				<h2>Preserve Settings <span style="font-size:13px;font-weight:400;color:#666" id="wpsm-preserve-summary"></span></h2>
+				<p style="margin-top:0">Per-site rules for <strong>Preserve existing data</strong> imports: which tables keep their live contents and which get overwritten by the incoming archive. Defaults cover the common transactional tables (orders, form entries, contacts); overrides you save here apply on top and survive future imports.</p>
+				<p><a class="wpsm-toggle" id="wpsm-preserve-toggle">Show table list</a></p>
+				<div id="wpsm-preserve-wrap" style="display:none">
+					<p style="margin:8px 0">
+						<input type="text" id="wpsm-preserve-filter" class="regular-text" placeholder="Filter tables...">
+					</p>
+					<div id="wpsm-preserve-list" style="max-height:420px;overflow-y:auto;border:1px solid #e5e5e8;border-radius:4px"></div>
+					<p style="margin-top:12px">
+						<button type="button" class="button button-primary" id="wpsm-preserve-save">Save preserve settings</button>
+						<button type="button" class="button" id="wpsm-preserve-reset">Reset all to defaults</button>
+						<span id="wpsm-preserve-status" style="margin-left:8px;color:#666"></span>
+					</p>
+				</div>
+			</div>
 		</div>
 
 		<!-- ====== EXPORT ====== -->
