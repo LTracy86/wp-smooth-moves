@@ -1281,6 +1281,33 @@ function wpsm_sdel( $sid ) {
 }
 function wpsm_tmp( $f = '' )    { wp_mkdir_p( WPSM_TMP_DIR );    wpsm_protect_dir( WPSM_TMP_DIR );    return WPSM_TMP_DIR    . ( $f ? "/$f" : '' ); }
 function wpsm_expdir( $f = '' ) { wp_mkdir_p( WPSM_EXPORT_DIR ); wpsm_protect_dir( WPSM_EXPORT_DIR ); return WPSM_EXPORT_DIR . ( $f ? "/$f" : '' ); }
+function wpsm_logdir( $f = '' ) { wp_mkdir_p( WPSM_LOG_DIR );    wpsm_protect_dir( WPSM_LOG_DIR );    return WPSM_LOG_DIR    . ( $f ? "/$f" : '' ); }
+
+/**
+ * Write a per-run JSON log (export or import) to wpsm_logs/.
+ * Logs live on the FILESYSTEM, not in wp_options, because an import
+ * overwrites wp_options wholesale - any run history stored there would be
+ * wiped by the very operation it is supposed to record.
+ * Keeps the newest 20 logs; older ones are pruned.
+ */
+function wpsm_write_run_log( $type, array $data ) {
+	$log = array_merge( [
+		'type'         => $type,
+		'date'         => gmdate( 'c' ),
+		'site_url'     => untrailingslashit( get_option( 'siteurl' ) ),
+		'wpsm_version' => WPSM_VERSION,
+	], $data );
+	$file = wpsm_logdir( gmdate( 'Ymd-His' ) . '-' . $type . '-' . substr( md5( uniqid( '', true ) ), 0, 6 ) . '.json' );
+	@file_put_contents( $file, json_encode( $log, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+
+	// Prune: newest 20 stay.
+	$logs = glob( WPSM_LOG_DIR . '/*.json' ) ?: [];
+	if ( count( $logs ) > 20 ) {
+		usort( $logs, function ( $a, $b ) { return filemtime( $b ) - filemtime( $a ); } );
+		foreach ( array_slice( $logs, 20 ) as $old ) @unlink( $old );
+	}
+	return basename( $file );
+}
 
 /**
  * Normalize a site URL so the path uses %20 instead of raw spaces.
