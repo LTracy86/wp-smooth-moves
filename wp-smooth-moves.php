@@ -3760,12 +3760,37 @@ function wpsm_find_root_relative_paths() {
 }
 
 /**
+ * Per-site preserve-list overrides, stored in the wpsm_preserve_overrides
+ * option as [ 'preserve' => [suffix, ...], 'overwrite' => [suffix, ...] ].
+ * 'preserve' adds tables the defaults would overwrite; 'overwrite' removes
+ * tables the defaults would preserve. Suffixes are table names without the
+ * WP prefix. The option is captured at import_init and restored at
+ * import_finish (like payment credentials) so a site's own preserve config
+ * survives being overwritten by the source's wp_options.
+ */
+function wpsm_get_preserve_overrides() {
+	$o = get_option( 'wpsm_preserve_overrides', [] );
+	return [
+		'preserve'  => array_values( array_filter( (array) ( $o['preserve']  ?? [] ), 'is_string' ) ),
+		'overwrite' => array_values( array_filter( (array) ( $o['overwrite'] ?? [] ), 'is_string' ) ),
+	];
+}
+
+/**
  * Get the list of table name patterns to preserve during staging-to-production imports.
  * These tables contain transactional data (orders, form entries, customer records)
  * that must not be overwritten when pushing design/config changes from staging.
+ *
+ * Pass $with_overrides = false to get the built-in defaults only (used by the
+ * Preserve Settings UI to show default vs effective status side by side).
+ *
+ * IMPORTANT for import-path callers: resolve this ONCE at import_init and
+ * carry the result in the session. Mid-import, wp_options belongs to the
+ * SOURCE site, so reading the overrides option during SQL chunks would apply
+ * the wrong site's config.
  */
-function wpsm_get_preserve_tables() {
-	return [
+function wpsm_get_preserve_tables( $with_overrides = true ) {
+	$defaults = [
 		// WooCommerce orders & customers
 		'wc_orders', 'wc_orders_meta', 'wc_order_operational_data', 'wc_order_addresses',
 		'wc_order_stats', 'wc_order_product_lookup', 'wc_order_tax_lookup', 'wc_order_coupon_lookup',
