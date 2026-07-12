@@ -36,6 +36,7 @@ if ( ! function_exists( 'wpsm_str_ends_with' ) ) {
 define( 'WPSM_VERSION',    '0.0.28' );
 define( 'WPSM_TMP_DIR',    WP_CONTENT_DIR . '/uploads/wpsm_tmp' );
 define( 'WPSM_EXPORT_DIR', WP_CONTENT_DIR . '/uploads/wpsm_exports' );
+define( 'WPSM_LOG_DIR',    WP_CONTENT_DIR . '/uploads/wpsm_logs' );
 define( 'WPSM_SESSION_TTL', 2 * HOUR_IN_SECONDS );
 
 // ---------------------------------------------------------------------------
