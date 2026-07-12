@@ -2524,6 +2524,17 @@ function wpsm_ajax_import_finish() {
 		$result['credentials_restored'] = count( $s['saved_credentials'] ) . ' payment gateway settings restored from pre-import';
 	}
 
+	// Restore this site's preserve-overrides option. The SQL import replaced
+	// wp_options with the source's rows; without this, the destination's
+	// preserve config would silently become whatever the source had.
+	if ( $s && array_key_exists( 'saved_overrides', $s ) ) {
+		if ( $s['saved_overrides'] !== null ) {
+			update_option( 'wpsm_preserve_overrides', $s['saved_overrides'], false );
+		} else {
+			delete_option( 'wpsm_preserve_overrides' );
+		}
+	}
+
 	// HPOS shim backfill (see wpsm_hpos_shim_backfill)
 	$backfilled = wpsm_hpos_shim_backfill();
 	if ( $backfilled > 0 ) $result['hpos_shim_backfill'] = "Backfilled $backfilled missing shop_order_placehold posts for HPOS orders";
