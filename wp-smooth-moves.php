@@ -2214,8 +2214,19 @@ function wpsm_ajax_import_sql_chunk() {
 	$conn->query( 'SET FOREIGN_KEY_CHECKS=0' );
 	$conn->query( "SET sql_mode='NO_ENGINE_SUBSTITUTION'" );
 
-	$preserve = ! empty( $s['preserve_data'] ) ? wpsm_get_preserve_tables() : [];
-	[ $new_offset, $stmts, $done, $sql_errors, $sql_last_error, $sql_skipped ] = wpsm_sql_chunk( $conn, $s['sql_path'], $offset, 7.5, $preserve, $GLOBALS['wpdb']->prefix );
+	// Preserve list comes from the session snapshot taken at import_init -
+	// wp_options is the SOURCE site's mid-import, so it must not be re-read
+	// here. Fallback to defaults for sessions started on an older version.
+	$preserve = ! empty( $s['preserve_data'] ) ? ( $s['preserve_tables'] ?? wpsm_get_preserve_tables( false ) ) : [];
+	// Match against the SOURCE prefix: statements in the dump target the
+	// source site's table names; the rename to this install's prefix happens
+	// later in the fix-prefix step.
+	$stmt_prefix = $s['old_prefix'] ?? $GLOBALS['wpdb']->prefix;
+	[ $new_offset, $stmts, $done, $sql_errors, $sql_last_error, $sql_skipped, $chunk_imported, $chunk_preserved ] = wpsm_sql_chunk( $conn, $s['sql_path'], $offset, 7.5, $preserve, $stmt_prefix );
+
+	// Accumulate per-table activity for the run log (sets, so dedup is free).
+	foreach ( $chunk_imported  as $t ) $s['tables_imported'][ $t ]  = true;
+	foreach ( $chunk_preserved as $t ) $s['tables_preserved'][ $t ] = true;
 
 	// After every chunk, re-apply the preserved admin user row so the admin's
 	// auth cookie stays valid for subsequent chunks. Idempotent + cheap.
