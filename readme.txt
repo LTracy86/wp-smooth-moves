@@ -5,7 +5,7 @@ Tags: migration, clone, backup, export, import
 Requires at least: 5.5
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 0.0.28
+Stable tag: 0.0.29
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
