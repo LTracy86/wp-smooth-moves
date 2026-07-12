@@ -9,9 +9,11 @@
  *
  * Removes:
  *   - wpsm_bg_progress_* transients (background-import progress per session)
+ *   - wpsm_preserve_overrides option (per-site preserve-list overrides)
  *   - wp-content/uploads/wpsm_tmp/ entirely (session files, in-progress
  *     upload state files, fetched-from-URL temp archives, pre-import
  *     SQL backup files, .wpress extraction work area)
+ *   - wp-content/uploads/wpsm_logs/ entirely (per-run import/export logs)
  *
  * Does NOT touch:
  *   - wp-content/uploads/wpsm_exports/ - the user's archive backups.
