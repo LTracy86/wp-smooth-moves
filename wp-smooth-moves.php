@@ -2840,10 +2840,14 @@ function wpsm_ajax_import_finish() {
 					$dest_table = $new_prefix . substr( $src_table, strlen( $old_prefix ) );
 				}
 
-				// Skip preserved tables (they weren't imported)
+				// Skip preserved tables (they weren't imported). Use the
+				// session snapshot - wp_options now holds a mix of source
+				// rows and restored destination rows, so re-resolving the
+				// override option here could disagree with what the SQL
+				// pass actually skipped.
 				if ( ! empty( $s['preserve_data'] ) ) {
 					$suffix = strpos( $dest_table, $new_prefix ) === 0 ? substr( $dest_table, strlen( $new_prefix ) ) : '';
-					$preserve_list = wpsm_get_preserve_tables();
+					$preserve_list = $s['preserve_tables'] ?? wpsm_get_preserve_tables( false );
 					$is_preserved = false;
 					foreach ( $preserve_list as $pt ) {
 						if ( $suffix === $pt ) { $is_preserved = true; break; }
