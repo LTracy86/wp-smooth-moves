@@ -3882,6 +3882,13 @@ function wpsm_get_preserve_tables( $with_overrides = true ) {
 		// Rank Math analytics
 		'rank_math_sc_analytics',
 	];
+
+	if ( ! $with_overrides ) return $defaults;
+
+	$overrides = wpsm_get_preserve_overrides();
+	$effective = array_diff( $defaults, $overrides['overwrite'] );
+	$effective = array_unique( array_merge( $effective, $overrides['preserve'] ) );
+	return array_values( $effective );
 }
 
 /**
