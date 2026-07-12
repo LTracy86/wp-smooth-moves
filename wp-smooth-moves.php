@@ -3522,6 +3522,15 @@ function wpsm_ajax_export_finalize() {
 
 	if ( ! @rename( $s['zip_path'], $dest ) ) { copy( $s['zip_path'], $dest ); @unlink( $s['zip_path'] ); }
 	if ( file_exists( $s['sql_path'] ) ) @unlink( $s['sql_path'] );
+
+	// Per-run log: exactly which tables (with row counts) went into this archive.
+	wpsm_write_run_log( 'export', [
+		'archive'         => $filename,
+		'includes'        => array_merge( $s['inc_db'] ? [ 'database' ] : [], $s['dirs'] ),
+		'exclude'         => $s['exclude'],
+		'tables_exported' => $table_checksums,
+	] );
+
 	wpsm_sdel( $sid );
 
 	wp_send_json_success([
