@@ -3951,6 +3951,8 @@ function wpsm_sql_chunk( mysqli $conn, $sql_path, $byte_offset, $limit = 7.5, $p
 	$last_error = '';
 	$in_string = false;
 	$skipped = 0;
+	$tables_imported  = []; // table => true, from CREATE TABLE statements run this chunk
+	$tables_preserved = []; // table => true, from statements skipped by the preserve list
 
 	$use_multi       = ! defined( 'WPSM_DISABLE_MULTI_QUERY' );
 	$batch_max_stmts = defined( 'WPSM_SQL_BATCH_STMTS' ) ? (int) WPSM_SQL_BATCH_STMTS : 50;
