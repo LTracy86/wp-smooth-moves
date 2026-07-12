@@ -406,9 +406,10 @@ function wpsm_render_page() {
 			e.preventDefault();
 			document.querySelectorAll('[data-wpsm-tab]').forEach(t => t.classList.remove('nav-tab-active'));
 			tab.classList.add('nav-tab-active');
-			['import','export'].forEach(id => {
+			['import','export','history'].forEach(id => {
 				document.getElementById('wpsm-panel-' + id).style.display = id === tab.dataset.wpsmTab ? '' : 'none';
 			});
+			if (tab.dataset.wpsmTab === 'history') loadRunLogs();
 		});
 	});
 
