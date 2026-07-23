@@ -1420,7 +1420,7 @@ function wpsm_progress_bar( $id ) {
 // ===========================================================================
 // SESSION HELPERS
 // ===========================================================================
-function wpsm_sid() { return substr( md5( uniqid( 'wpsm', true ) ), 0, 12 ); }
+function wpsm_sid() { return bin2hex( random_bytes( 16 ) ); } // 128-bit CSPRNG token (32 hex chars)
 
 /**
  * WPSM session storage.
