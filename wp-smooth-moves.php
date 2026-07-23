@@ -605,9 +605,10 @@ function wpsm_render_page() {
 		// Fetch from remote URL if selected
 		if (sourceMode === 'url' && remoteUrl && !archive) {
 			log('import', '[0] Fetching from remote URL...', 'head');
+			const allowPrivate = document.getElementById('wpsm-allow-private')?.checked ? '1' : '';
 			let offset = 0;
 			while (true) {
-				const r = await wpsmAjax('import_fetch_chunk', { url: remoteUrl, byte_offset: offset });
+				const r = await wpsmAjax('import_fetch_chunk', { url: remoteUrl, byte_offset: offset, allow_private: allowPrivate });
 				if (!r.success) throw new Error(r.data?.message || 'Download failed');
 				offset = r.data.byte_offset;
 				setBar('import', (r.data.percent || 0) * 0.05);
