@@ -1091,6 +1091,7 @@ function wpsm_render_page() {
 			if (!init.success) throw new Error(init.data?.message || 'Init failed');
 			const sid = init.data.session_id;
 			log('export', `  Tables: ${init.data.table_count} | Dirs: ${init.data.dirs.join(', ') || 'none'}`, 'ok');
+			(init.data.warnings || []).forEach(w => log('export', '  Warning: ' + w, 'warn'));
 			setBar('export', 5);
 
 			// 2. SQL dump (chunked)
