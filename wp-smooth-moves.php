@@ -5490,6 +5490,85 @@ function wpsm_replace_urls_in_files( $search, $replace ) {
  */
 
 /**
+ * Re-apply the destination site's WooCommerce coupons after a preserve-mode
+ * import, from the NDJSON snapshot captured in import_init.
+ *
+ * Coupons are shop_coupon posts in wp_posts with their config + usage_count +
+ * _used_by in wp_postmeta - both overwritten wholesale by the import, so the
+ * source's coupons land and the destination's are lost. This runs in
+ * import_finish (tables at their final prefix, WP fully loaded) to reverse
+ * that: discard the source's coupons and restore the snapshot, keeping each
+ * coupon's original ID so the preserved Smart Coupons lookup + usage history
+ * stay linked. Only if a NON-coupon post has since taken that ID does it mint a
+ * fresh ID above MAX(ID) and remap wc_sc_order_coupon_meta_lookup.coupon_id.
+ *
+ * Reads the snapshot line by line (one coupon-bundle per line) so a store with
+ * tens of thousands of Smart Coupons store-credit coupons restores at a bounded
+ * memory cost. Mirrors the admin-user preservation, for the coupon set.
+ *
+ * @param wpdb   $wpdb          Destination DB handle.
+ * @param string $snapshot_path Path to the NDJSON snapshot file.
+ * @return array Counts: restored, discarded (from source), reassigned (ID collisions).
+ */
+function wpsm_restore_preserved_coupons( $wpdb, $snapshot_path ) {
+	$res     = [ 'restored' => 0, 'discarded' => 0, 'reassigned' => 0 ];
+	$posts_t = $wpdb->posts;
+	$meta_t  = $wpdb->postmeta;
+
+	// Discard the source's coupons (arrived via the wp_posts/wp_postmeta
+	// overwrite). Destination's own coupons live only in the snapshot now.
+	$res['discarded'] = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$posts_t} WHERE post_type='shop_coupon'" );
+	$wpdb->query( "DELETE pm FROM {$meta_t} pm INNER JOIN {$posts_t} p ON pm.post_id = p.ID WHERE p.post_type='shop_coupon'" );
+	$wpdb->query( "DELETE FROM {$posts_t} WHERE post_type='shop_coupon'" );
+
+	$fh = fopen( $snapshot_path, 'r' );
+	if ( ! $fh ) return $res;
+
+	$sc_table = $wpdb->prefix . 'wc_sc_order_coupon_meta_lookup';
+	$has_sc   = ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $sc_table ) ) === $sc_table );
+
+	while ( ( $line = fgets( $fh ) ) !== false ) {
+		$line = trim( $line );
+		if ( $line === '' ) continue;
+		$bundle = json_decode( $line, true );
+		$row    = $bundle['post'] ?? null;
+		if ( empty( $row['ID'] ) ) continue;
+
+		$orig_id    = (int) $row['ID'];
+		$use_id     = $orig_id;
+		$reassigned = false;
+
+		// After the purge above, the only thing that can still hold this ID is
+		// an unrelated (non-coupon) post migrated from the source. Don't clobber
+		// it - mint a fresh ID above the current max and remap references.
+		if ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$posts_t} WHERE ID=%d", $orig_id ) ) ) {
+			$use_id     = (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$posts_t}" ) + 1;
+			$reassigned = true;
+		}
+
+		$row['ID'] = $use_id;
+		$wpdb->insert( $posts_t, $row );
+		foreach ( (array) ( $bundle['meta'] ?? [] ) as $m ) {
+			if ( ! isset( $m['meta_key'] ) ) continue;
+			$wpdb->insert( $meta_t, [ 'post_id' => $use_id, 'meta_key' => $m['meta_key'], 'meta_value' => $m['meta_value'] ?? '' ] );
+		}
+
+		if ( $reassigned ) {
+			// Remap the Smart Coupons lookup so usage history stays linked to the
+			// re-IDed coupon. Only possible when we have a slug to match on.
+			if ( $has_sc && ! empty( $row['post_name'] ) ) {
+				$wpdb->query( $wpdb->prepare( "UPDATE {$sc_table} SET coupon_id=%d WHERE coupon_code=%s", $use_id, $row['post_name'] ) );
+			}
+			$res['reassigned']++;
+		}
+		$res['restored']++;
+	}
+	fclose( $fh );
+
+	return $res;
+}
+
+/**
  * Re-apply a preserved wp_users row + session-related wp_usermeta rows after
  * the SQL import has overwritten them. Without this, the admin running the
  * import in a browser tab loses their auth cookie the moment their own user
