@@ -3593,7 +3593,7 @@ function wpsm_ajax_export_sql_chunk() {
 		wp_send_json_success( [ 'done' => true, 'table_offset' => $total, 'row_offset' => 0, 'percent' => 100 ] );
 	}
 
-	$conn = new mysqli( DB_HOST, DB_USER, DB_PASSWORD, DB_NAME );
+	$conn = wpsm_db_connect();
 	$conn->set_charset( 'utf8mb4' );
 	if ( ! @$conn->query( 'SET GLOBAL max_allowed_packet=256*1024*1024' ) ) {
 		$conn->query( 'SET SESSION max_allowed_packet=256*1024*1024' );
