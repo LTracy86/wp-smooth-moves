@@ -3960,6 +3960,7 @@ function wpsm_ajax_list_exports() {
 		if ( ! preg_match( '/\.(?:wpsm\.)?zip$/i', $basename ) ) continue;
 		$files[] = [
 			'name'         => $basename,
+			'path'         => $f,
 			'size'         => (int) filesize( $f ),
 			'mtime'        => (int) filemtime( $f ),
 			'download_url' => admin_url( 'admin-ajax.php?action=wpsm_export_download&nonce=' . wp_create_nonce( 'wpsm_nonce' ) . '&file=' . urlencode( $basename ) ),
