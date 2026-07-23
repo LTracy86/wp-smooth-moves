@@ -1576,6 +1576,54 @@ function wpsm_auth() {
 	}
 }
 
+/**
+ * Connect to the WordPress database the way core's $wpdb does.
+ *
+ * The raw `new mysqli( DB_HOST, ... )` form breaks on managed hosts (Cloudways
+ * and similar) that set DB_HOST to the socket form
+ * `localhost:/run/mysqld/mysqld.sock` - mysqli treats the whole string as the
+ * TCP host and fails with "Connection refused", then fatals on the next call to
+ * the dead handle. This splits DB_HOST into host / port / socket exactly like
+ * wpdb::parse_db_host() (handles `host`, `host:port`, `host:/socket`,
+ * `:/socket`, bracketed IPv6, and the `p:` persistent prefix) and connects via
+ * mysqli_real_connect(). On failure it ends the ajax request with a JSON error
+ * instead of fataling.
+ *
+ * @return mysqli Live connection (never returns on failure).
+ */
+function wpsm_db_connect() {
+	$host = $port = $socket = null;
+	$dbhost = preg_replace( '/^p:/i', '', (string) DB_HOST );
+
+	// [IPv6] or plain host, optional :port, optional :/socket (or :socket).
+	if ( preg_match( '/^(?:\[(?<h6>[\da-fA-F:]+)\]|(?<host>[^:\/]*))(?::(?<port>\d+))?(?::(?<socket>.+))?$/', $dbhost, $m ) ) {
+		$host   = ! empty( $m['h6'] ) ? $m['h6'] : ( isset( $m['host'] ) && $m['host'] !== '' ? $m['host'] : null );
+		$port   = isset( $m['port'] ) && $m['port'] !== '' ? (int) $m['port'] : null;
+		$socket = isset( $m['socket'] ) && $m['socket'] !== '' ? $m['socket'] : null;
+	} else {
+		$host = $dbhost;
+	}
+
+	$conn = null;
+	$err  = '';
+	// PHP 8.1+ puts mysqli in exception mode by default, so a failed connect
+	// throws rather than returning false - catch it so we can emit clean JSON.
+	try {
+		$conn = mysqli_init();
+		$ok   = $conn ? @$conn->real_connect( $host, DB_USER, DB_PASSWORD, DB_NAME, $port ?: 0, $socket ?: '' ) : false;
+	} catch ( \Throwable $e ) {
+		$ok  = false;
+		$err = $e->getMessage();
+	}
+
+	if ( empty( $ok ) ) {
+		if ( ! $err ) $err = function_exists( 'mysqli_connect_error' ) ? (string) mysqli_connect_error() : 'unknown error';
+		wp_send_json_error( [ 'message' => 'Database connection failed (DB_HOST=' . DB_HOST . '): ' . $err ] );
+	}
+
+	return $conn;
+}
+
 // ===========================================================================
 // IMPORT AJAX HANDLERS
 // ===========================================================================
