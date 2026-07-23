@@ -1272,6 +1272,7 @@ function wpsm_render_page() {
 				body = '<div style="margin-top:8px"><strong>Tables exported (' + tbls.length + '):</strong><br>' + tableList(tbls, l.tables_exported) + '</div>';
 			} else {
 				const imp = l.tables_imported || [], pres = l.tables_preserved || [];
+				const nw = l.tables_new || [], drp = l.tables_dropped || [], cp = l.coupons;
 				head = '<strong>Import</strong> - ' + imp.length + ' tables written'
 					+ (l.preserve_data ? ', ' + pres.length + ' preserved' : '')
 					+ (l.source_url ? ' from ' + escHtml(l.source_url) : '');
@@ -1281,9 +1282,12 @@ function wpsm_render_page() {
 					+ ' &middot; <strong>Statements:</strong> ' + (l.sql_statements ?? '?')
 					+ ' &middot; <strong>Skipped:</strong> ' + (l.sql_skipped ?? 0)
 					+ ' &middot; <strong>Errors:</strong> ' + (l.sql_errors ?? 0)
+					+ (cp ? '<br><strong>Coupons:</strong> kept ' + (cp.restored ?? 0) + ' from this site, discarded ' + (cp.discarded ?? 0) + ' from source' + (cp.reassigned ? ', ' + cp.reassigned + " re-ID'd" : '') : '')
 					+ '<div style="display:flex;gap:24px;margin-top:8px;flex-wrap:wrap">'
 					+ '<div style="min-width:260px"><strong>Written from archive (' + imp.length + '):</strong><br>' + tableList(imp) + '</div>'
 					+ '<div style="min-width:260px"><strong>Preserved on this site (' + pres.length + '):</strong><br>' + tableList(pres) + '</div>'
+					+ (nw.length ? '<div style="min-width:260px"><strong>New tables (' + nw.length + '):</strong><br>' + tableList(nw) + '</div>' : '')
+					+ (drp.length ? '<div style="min-width:260px"><strong>Dropped tables (' + drp.length + '):</strong><br>' + tableList(drp) + '</div>' : '')
 					+ '</div></div>';
 			}
 			return '<details style="border:1px solid #e5e5e8;border-radius:4px;padding:10px 14px;margin-bottom:8px">'
