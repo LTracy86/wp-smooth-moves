@@ -2193,7 +2193,7 @@ function wpsm_ajax_import_backup_chunk() {
 		return;
 	}
 
-	$conn = new mysqli( DB_HOST, DB_USER, DB_PASSWORD, DB_NAME );
+	$conn = wpsm_db_connect();
 	$conn->set_charset( 'utf8mb4' );
 
 	$table_name = $tables[ $t_idx ];
