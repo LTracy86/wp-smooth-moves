@@ -1563,8 +1563,13 @@ function wpsm_auth() {
 	// stored on the FILESYSTEM (not in wp_options, which also gets wiped by the
 	// SQL import). Passed in the POST body from the import UI, lives < 1hr, and
 	// an attacker with it is already in the admin context that started the import.
+	//
+	// Require the token to match the exact CSPRNG shape (32 lowercase hex) before
+	// honoring a session file as authorization. wpsm_session_path() already strips
+	// non-hex, so this is defense-in-depth against a short/guessed/traversal value
+	// happening to resolve to a stray file.
 	$sid = sanitize_text_field( $_POST['session_id'] ?? $_GET['session_id'] ?? '' );
-	if ( $sid ) {
+	if ( $sid && preg_match( '/^[a-f0-9]{32}$/', $sid ) ) {
 		$session_path = wpsm_session_path( $sid );
 		if ( $session_path && file_exists( $session_path ) ) return;
 	}
