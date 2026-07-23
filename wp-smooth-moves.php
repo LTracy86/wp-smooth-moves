@@ -4232,6 +4232,14 @@ function wpsm_get_preserve_tables( $with_overrides = true ) {
 		'stripe_tax_for_wc_calculate_tax', 'stripe_tax_for_wc_tax_transactions',
 		// Smart Coupons
 		'wcsc_logs', 'wcsc_error_logs',
+		// Smart Coupons for WooCommerce (StoreApps variant): issued coupons /
+		// store-credit balances / usage tracking - distinct from the wcsc_*
+		// variant above. The coupon posts themselves (shop_coupon in
+		// wp_posts/postmeta) are preserved separately via the snapshot/restore
+		// in import_init + import_finish (wpsm_restore_preserved_coupons).
+		'wc_smart_coupons', 'wc_sc_order_coupon_meta_lookup',
+		// Elementor Pro Forms submissions (= leads)
+		'e_submissions', 'e_submissions_values', 'e_submissions_actions_log',
 		// FunnelKit contacts & analytics
 		'bwf_contact', 'bwf_contact_meta', 'bwf_contact_fields', 'bwf_wc_customers',
 		'bwf_conversion_tracking', 'bwf_optin_entries',
