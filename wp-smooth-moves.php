@@ -235,6 +235,7 @@ function wpsm_render_page() {
 					<div id="wpsm-source-url">
 						<input type="text" id="wpsm-remote-url" class="large-text" placeholder="Google Drive share link or direct download URL" style="margin-bottom:6px">
 						<span class="description">Paste a Google Drive link (Share &gt; Anyone with the link) or any direct download URL. Server downloads at server bandwidth - typically 5-20x faster than uploading from a home connection.</span>
+						<label style="display:block;margin-top:6px;font-size:12px"><input type="checkbox" id="wpsm-allow-private"> Allow private/local network addresses (e.g. a LAN staging server at 192.168.x.x). Leave off unless you are importing from a trusted internal host.</label>
 					</div>
 					<div id="wpsm-source-file" style="display:none">
 						<input type="file" id="wpsm-file" accept=".zip,.wpress" style="margin-bottom:6px"><br>
