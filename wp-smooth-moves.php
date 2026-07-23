@@ -2437,15 +2437,14 @@ function wpsm_ajax_import_sql_chunk() {
 	$s      = wpsm_sget( $sid );
 	if ( ! $s ) wp_send_json_error( [ 'message' => 'Session expired' ] );
 
-	$conn = new mysqli( DB_HOST, DB_USER, DB_PASSWORD, DB_NAME );
-	if ( $conn->connect_error ) wp_send_json_error( [ 'message' => 'DB: ' . $conn->connect_error ] );
+	$conn = wpsm_db_connect();
 	$conn->set_charset( 'utf8mb4' );
 	// Try SET GLOBAL first (requires SUPER privilege), fall back to SET SESSION on shared hosting
 	if ( ! @$conn->query( 'SET GLOBAL max_allowed_packet=256*1024*1024' ) ) {
 		$conn->query( 'SET SESSION max_allowed_packet=256*1024*1024' );
 	}
 	$conn->close();
-	$conn = new mysqli( DB_HOST, DB_USER, DB_PASSWORD, DB_NAME ); // reconnect to pick up new packet size
+	$conn = wpsm_db_connect(); // reconnect to pick up new packet size
 	$conn->set_charset( 'utf8mb4' );
 	$conn->query( 'SET FOREIGN_KEY_CHECKS=0' );
 	$conn->query( "SET sql_mode='NO_ENGINE_SUBSTITUTION'" );
