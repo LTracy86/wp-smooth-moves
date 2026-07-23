@@ -3261,6 +3261,17 @@ function wpsm_ajax_import_finish() {
 		$result['backup_mb']   = round( filesize( $s['backup_path'] ) / 1024 / 1024, 1 );
 	}
 
+	// Restore preserved coupons (snapshotted in import_init). Discards the
+	// source's coupons that rode in via the wp_posts/wp_postmeta overwrite and
+	// re-applies THIS site's coupons + usage counts, so coupons remain managed
+	// on the destination. Runs here (tables at final prefix, WP fully loaded).
+	$coupon_result = null;
+	if ( $s && ! empty( $s['preserve_data'] ) && ! empty( $s['preserved_coupons_path'] ) && file_exists( $s['preserved_coupons_path'] ) ) {
+		$coupon_result = wpsm_restore_preserved_coupons( $GLOBALS['wpdb'], $s['preserved_coupons_path'] );
+		$result['coupons_preserved'] = $coupon_result;
+		@unlink( $s['preserved_coupons_path'] );
+	}
+
 	// Per-run log: which tables came in from the archive vs were held back.
 	if ( $s ) {
 		$imported  = array_keys( $s['tables_imported']  ?? [] );
@@ -3275,6 +3286,7 @@ function wpsm_ajax_import_finish() {
 			'preserve_list'    => array_values( $s['preserve_tables'] ?? [] ),
 			'tables_imported'  => $imported,
 			'tables_preserved' => $preserved,
+			'coupons'          => $coupon_result,
 			'sql_statements'   => (int) ( $s['sql_stmts'] ?? 0 ),
 			'sql_errors'       => (int) ( $s['sql_errors'] ?? 0 ),
 			'sql_skipped'      => (int) ( $s['sql_skipped'] ?? 0 ),
