@@ -810,7 +810,11 @@ function wpsm_render_page() {
 			} // close: if (!archive) - resume short-circuit
 		}
 
-		if (!archive) throw new Error(sourceMode === 'url' ? 'Enter a remote URL' : 'No archive file selected');
+		if (!archive) throw new Error(
+			sourceMode === 'url'    ? 'Enter a remote URL' :
+			sourceMode === 'server' ? 'Select a server archive' :
+			'No archive file selected'
+		);
 
 		const steps = {
 			backup:  document.getElementById('wpsm-s-backup').checked,
