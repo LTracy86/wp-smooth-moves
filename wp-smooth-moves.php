@@ -1558,7 +1558,7 @@ function wpsm_auth() {
 	// The nonce is user-session-bound (WP hashes it against the user's auth cookie).
 	// Mid-import, the SQL dump overwrites wp_users, which invalidates the admin's
 	// auth cookie, which invalidates the nonce for that user - WP returns HTTP 400
-	// "0" before any plugin code runs. The session_id here is a 12-char random
+	// "0" before any plugin code runs. The session_id here is a 32-char CSPRNG
 	// token issued at import_init (which DID require full auth at init time) and
 	// stored on the FILESYSTEM (not in wp_options, which also gets wiped by the
 	// SQL import). Passed in the POST body from the import UI, lives < 1hr, and
