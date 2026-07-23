@@ -2233,8 +2233,7 @@ function wpsm_ajax_import_rollback() {
 		wp_send_json_error( [ 'message' => 'Backup file not found. Cannot rollback.' ] );
 	}
 
-	$conn = new mysqli( DB_HOST, DB_USER, DB_PASSWORD, DB_NAME );
-	if ( $conn->connect_error ) wp_send_json_error( [ 'message' => 'DB: ' . $conn->connect_error ] );
+	$conn = wpsm_db_connect();
 	$conn->set_charset( 'utf8mb4' );
 	$conn->query( 'SET FOREIGN_KEY_CHECKS=0' );
 	$conn->query( "SET sql_mode='NO_ENGINE_SUBSTITUTION'" );
