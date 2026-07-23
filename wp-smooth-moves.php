@@ -453,6 +453,44 @@ function wpsm_render_page() {
 	});
 
 	// ----------------------------------------------------------------
+	// Archive-source switcher: toggle the three source panes and reset the
+	// resolved-path field so a stale value from a previous source can't leak
+	// into the next import.
+	// ----------------------------------------------------------------
+	function wpsmSwitchSource() {
+		const mode = document.querySelector('input[name="wpsm-source"]:checked')?.value || 'url';
+		document.getElementById('wpsm-source-url').style.display    = mode === 'url'    ? '' : 'none';
+		document.getElementById('wpsm-source-file').style.display   = mode === 'file'   ? '' : 'none';
+		document.getElementById('wpsm-source-server').style.display = mode === 'server' ? '' : 'none';
+		if (mode === 'server') {
+			document.getElementById('wpsm-archive').value = document.getElementById('wpsm-server-archive').value || '';
+			wpsmLoadServerArchives();
+		} else if (mode !== 'file') {
+			// url mode resolves its path later (after fetch); clear any prior pick.
+			document.getElementById('wpsm-archive').value = '';
+		}
+		document.getElementById('wpsm-archive').dispatchEvent(new Event('input'));
+	}
+	document.querySelectorAll('input[name="wpsm-source"]').forEach(r => r.addEventListener('change', wpsmSwitchSource));
+
+	let wpsmServerArchivesLoaded = false;
+	async function wpsmLoadServerArchives() {
+		if (wpsmServerArchivesLoaded) return;
+		const sel = document.getElementById('wpsm-server-archive');
+		const r = await wpsmAjax('list_exports', {});
+		if (!r.success) { sel.innerHTML = '<option value="">Could not load archives</option>'; return; }
+		const files = r.data.files || [];
+		if (!files.length) { sel.innerHTML = '<option value="">No archives in wpsm_exports/</option>'; return; }
+		sel.innerHTML = '<option value="">- select an archive -</option>' + files.map(f =>
+			'<option value="' + escHtml(f.path) + '">' + escHtml(f.name) + ' (' + (f.size/1024/1024).toFixed(1) + ' MB)</option>'
+		).join('');
+		wpsmServerArchivesLoaded = true;
+	}
+	document.getElementById('wpsm-server-archive').addEventListener('change', function() {
+		document.getElementById('wpsm-archive').value = this.value || '';
+		document.getElementById('wpsm-archive').dispatchEvent(new Event('input'));
+	});
+
 	// Auto-detect format from path, toggle prefix step
 	// ----------------------------------------------------------------
 	document.getElementById('wpsm-archive').addEventListener('input', function() {
