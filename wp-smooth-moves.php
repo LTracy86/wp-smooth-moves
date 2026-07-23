@@ -3273,12 +3273,46 @@ function wpsm_ajax_import_finish() {
 		@unlink( $s['preserved_coupons_path'] );
 	}
 
-	// Per-run log: which tables came in from the archive vs were held back.
+	// Per-run log + DB migration manifest: which tables came in from the archive
+	// (OVERWRITTEN), which were held back (PRESERVED), and which appeared / went
+	// away (NEW / DROPPED) versus the pre-import snapshot.
 	if ( $s ) {
-		$imported  = array_keys( $s['tables_imported']  ?? [] );
-		$preserved = array_keys( $s['tables_preserved'] ?? [] );
+		// tables_imported/preserved are captured from the source dump's DDL, so
+		// they carry the SOURCE prefix; wpsm_fix_prefix() has since renamed the
+		// real tables to the destination prefix. Normalize source->dest before
+		// reporting, or the manifest lists phantom source-prefixed names that no
+		// longer exist. No-op when the prefixes already match.
+		$old_prefix = $s['old_prefix'] ?? '';
+		$new_prefix = $GLOBALS['wpdb']->prefix;
+		$norm = function ( $t ) use ( $old_prefix, $new_prefix ) {
+			if ( $old_prefix && $old_prefix !== $new_prefix && strpos( $t, $old_prefix ) === 0 ) {
+				return $new_prefix . substr( $t, strlen( $old_prefix ) );
+			}
+			return $t;
+		};
+		$imported  = array_map( $norm, array_keys( $s['tables_imported']  ?? [] ) );
+		$preserved = array_map( $norm, array_keys( $s['tables_preserved'] ?? [] ) );
+
+		// New/dropped diff: pre-import snapshot (dest-prefixed, captured during
+		// the backup phase) vs the tables present now. Both share the dest
+		// prefix already, so no normalization needed.
+		$existing = $GLOBALS['wpdb']->get_col( $GLOBALS['wpdb']->prepare( 'SHOW TABLES LIKE %s', $GLOBALS['wpdb']->esc_like( $new_prefix ) . '%' ) );
+
+		// Preserved must actually exist on the destination - a preserve-listed
+		// table that was never created shouldn't be reported as preserved.
+		$preserved = array_values( array_intersect( $preserved, $existing ) );
+
+		$tables_new = $tables_dropped = [];
+		$before = $s['backup_tables'] ?? null;
+		if ( is_array( $before ) ) {
+			$tables_new     = array_values( array_diff( $existing, $before ) );
+			$tables_dropped = array_values( array_diff( $before, $existing ) );
+		}
+
 		sort( $imported );
 		sort( $preserved );
+		sort( $tables_new );
+		sort( $tables_dropped );
 		$result['run_log'] = wpsm_write_run_log( 'import', [
 			'archive'          => basename( $s['archive'] ?? '' ),
 			'source_url'       => $s['old_url'] ?? '',
@@ -3287,6 +3321,8 @@ function wpsm_ajax_import_finish() {
 			'preserve_list'    => array_values( $s['preserve_tables'] ?? [] ),
 			'tables_imported'  => $imported,
 			'tables_preserved' => $preserved,
+			'tables_new'       => $tables_new,
+			'tables_dropped'   => $tables_dropped,
 			'coupons'          => $coupon_result,
 			'sql_statements'   => (int) ( $s['sql_stmts'] ?? 0 ),
 			'sql_errors'       => (int) ( $s['sql_errors'] ?? 0 ),
