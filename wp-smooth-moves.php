@@ -3641,10 +3641,27 @@ function wpsm_ajax_export_init() {
 		'zip_path' => $zip_path,
 	]);
 
+	// Warn on Smart Coupons store-credit stores. They mint one shop_coupon post
+	// (plus 20-40 postmeta rows) per credit issued, so a long-running store can
+	// hold tens of thousands of coupons - that bloats the DB dump and, on
+	// import with Preserve Data, the coupon snapshot. Surface it before the
+	// export runs so the operator isn't blindsided by archive size / OOM.
+	$warnings = [];
+	if ( $inc_db ) {
+		$coupon_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='shop_coupon' AND post_status != 'auto-draft'" );
+		if ( $coupon_count >= 5000 ) {
+			$warnings[] = sprintf(
+				'This site has %s WooCommerce coupons (likely Smart Coupons store credit). That can vastly inflate the export size, and on a Preserve-Data import the coupon snapshot will be large. Expect a big archive and allow extra time/memory.',
+				number_format_i18n( $coupon_count )
+			);
+		}
+	}
+
 	wp_send_json_success([
 		'session_id'  => $sid,
 		'table_count' => count( $tables ),
 		'dirs'        => array_values( $dirs ),
+		'warnings'    => $warnings,
 	]);
 }
 
