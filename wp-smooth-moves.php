@@ -1830,6 +1830,16 @@ function wpsm_ajax_import_fetch_chunk() {
 
 	if ( ! $raw_url ) wp_send_json_error( [ 'message' => 'No URL provided' ] );
 
+	// The fetches below use wp_safe_remote_* which block private/loopback/
+	// link-local hosts (SSRF protection) on both the URL and its redirects.
+	// That also blocks legitimate LAN staging boxes (e.g. 192.168.1.50), so
+	// the import UI offers an explicit, off-by-default opt-in checkbox. When
+	// checked we re-permit private hosts for THIS request only via the
+	// documented http_request_host_is_external escape hatch.
+	if ( ! empty( $_POST['allow_private'] ) ) {
+		add_filter( 'http_request_host_is_external', '__return_true' );
+	}
+
 	// Convert Google Drive share links to direct download URL
 	$url = wpsm_gdrive_direct_url( $raw_url );
 	if ( ! $url ) wp_send_json_error( [ 'message' => 'Could not parse URL. Use a Google Drive share link or direct download URL.' ] );
@@ -1846,7 +1856,7 @@ function wpsm_ajax_import_fetch_chunk() {
 	}
 
 	if ( ! $total_size ) {
-		$head = wp_remote_head( $url, [
+		$head = wp_safe_remote_head( $url, [
 			'timeout'    => 30,
 			'redirection' => 5,
 			'headers'    => [ 'User-Agent' => 'WordPress/' . get_bloginfo( 'version' ) ],
@@ -1868,7 +1878,7 @@ function wpsm_ajax_import_fetch_chunk() {
 	if ( $total_size && $byte_offset < $total_size ) {
 		// Range-based download
 		$headers['Range'] = "bytes=$byte_offset-$range_end";
-		$response = wp_remote_get( $url, [
+		$response = wp_safe_remote_get( $url, [
 			'timeout'     => 120,
 			'redirection' => 5,
 			'stream'      => true,
@@ -1877,7 +1887,7 @@ function wpsm_ajax_import_fetch_chunk() {
 		] );
 	} else if ( ! $total_size && $byte_offset === 0 ) {
 		// No content-length available - download entire file in one go
-		$response = wp_remote_get( $url, [
+		$response = wp_safe_remote_get( $url, [
 			'timeout'     => 300,
 			'redirection' => 5,
 			'stream'      => true,
