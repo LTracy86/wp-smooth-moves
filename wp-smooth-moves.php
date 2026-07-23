@@ -229,9 +229,14 @@ function wpsm_render_page() {
 				<form id="wpsm-import-form" enctype="multipart/form-data">
 					<p style="margin-bottom:8px">
 						<label style="font-weight:600;display:block;margin-bottom:4px">Archive source</label>
-						<label style="margin-right:16px"><input type="radio" name="wpsm-source" value="url" checked onchange="document.getElementById('wpsm-source-file').style.display='none';document.getElementById('wpsm-source-url').style.display=''"> <strong>Remote URL</strong> (recommended for files &gt; 100 MB)</label>
-						<label><input type="radio" name="wpsm-source" value="file" onchange="document.getElementById('wpsm-source-file').style.display='';document.getElementById('wpsm-source-url').style.display='none'"> Upload from your computer</label>
+						<label style="margin-right:16px"><input type="radio" name="wpsm-source" value="url" checked> <strong>Remote URL</strong> (recommended for files &gt; 100 MB)</label>
+						<label style="margin-right:16px"><input type="radio" name="wpsm-source" value="file"> Upload from your computer</label>
+						<label><input type="radio" name="wpsm-source" value="server"> Server archive (already on this server)</label>
 					</p>
+					<div id="wpsm-source-server" style="display:none">
+						<select id="wpsm-server-archive" class="large-text" style="margin-bottom:6px"><option value="">Loading server archives...</option></select>
+						<span class="description">Import a .wpsm.zip already sitting in wp-content/uploads/wpsm_exports/ - no upload, no remote fetch. Ideal for same-server staging-to-production migrations.</span>
+					</div>
 					<div id="wpsm-source-url">
 						<input type="text" id="wpsm-remote-url" class="large-text" placeholder="Google Drive share link or direct download URL" style="margin-bottom:6px">
 						<span class="description">Paste a Google Drive link (Share &gt; Anyone with the link) or any direct download URL. Server downloads at server bandwidth - typically 5-20x faster than uploading from a home connection.</span>
