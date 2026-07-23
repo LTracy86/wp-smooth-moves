@@ -3,7 +3,7 @@
  * Plugin Name:       WP Smooth Moves
  * Plugin URI:        https://tracydigitalmedia.com/wp-smooth-moves/
  * Description:       WordPress site cloning tool. Export any site as a single .wpsm.zip, import on a blank install for a perfect atomic clone. Supports .wpress (AIOWM) imports too.
- * Version:           0.0.29
+ * Version:           0.0.30
  * Requires at least: 5.5
  * Requires PHP:      7.4
  * Author:            Lincoln Tracy
