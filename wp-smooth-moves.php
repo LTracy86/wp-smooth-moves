@@ -2072,6 +2072,49 @@ function wpsm_ajax_import_init() {
 	}
 
 	$sid = wpsm_sid();
+
+	// Snapshot THIS site's WooCommerce coupons before the import overwrites
+	// wp_posts/wp_postmeta. Coupons are shop_coupon posts with their config +
+	// usage_count + _used_by in those wholesale-overwritten tables, so
+	// table-level preserve can't protect them. We capture them here and
+	// re-apply in import_finish, discarding the source's coupons - coupons
+	// stay managed on the destination (production) site.
+	//
+	// Streamed to disk one coupon-bundle per line (NDJSON) in batches so a
+	// Smart Coupons store-credit store - one shop_coupon per credit issued,
+	// easily tens of thousands - can't OOM by loading every row plus a
+	// wp_json_encode copy at once. Restore reads it back line by line.
+	$preserved_coupons_path  = null;
+	$preserved_coupons_count = 0;
+	if ( $preserve_data ) {
+		global $wpdb;
+		$preserved_coupons_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type='shop_coupon' AND post_status != 'auto-draft'" );
+		if ( $preserved_coupons_count > 0 ) {
+			$path = wpsm_tmp( $sid . '_coupons.jsonl' );
+			$fh   = fopen( $path, 'w' );
+			if ( $fh ) {
+				$batch = 500;
+				for ( $off = 0; $off < $preserved_coupons_count; $off += $batch ) {
+					$rows = $wpdb->get_results( $wpdb->prepare(
+						"SELECT * FROM {$wpdb->posts} WHERE post_type='shop_coupon' AND post_status != 'auto-draft' ORDER BY ID LIMIT %d OFFSET %d",
+						$batch, $off
+					), ARRAY_A );
+					if ( ! $rows ) break;
+					$ids  = implode( ',', array_map( 'intval', wp_list_pluck( $rows, 'ID' ) ) );
+					$meta = [];
+					foreach ( $wpdb->get_results( "SELECT post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id IN ($ids)", ARRAY_A ) as $m ) {
+						$meta[ $m['post_id'] ][] = [ 'meta_key' => $m['meta_key'], 'meta_value' => $m['meta_value'] ];
+					}
+					foreach ( $rows as $row ) {
+						fwrite( $fh, wp_json_encode( [ 'post' => $row, 'meta' => $meta[ $row['ID'] ] ?? [] ] ) . "\n" );
+					}
+				}
+				fclose( $fh );
+				$preserved_coupons_path = $path;
+			}
+		}
+	}
+
 	wpsm_sput( $sid, [
 		'format'          => $format,
 		'archive'         => $archive,
@@ -2080,6 +2123,8 @@ function wpsm_ajax_import_init() {
 		'old_prefix'      => $old_prefix,
 		'preserve_data'   => $preserve_data,
 		'preserve_tables' => $preserve_tables,
+		'preserved_coupons_path'  => $preserved_coupons_path,
+		'preserved_coupons_count' => $preserved_coupons_count,
 		'saved_overrides' => $saved_overrides,
 		'saved_credentials' => $saved_credentials,
 		'preserved_user'  => $preserved_user,
